@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.spotify.com https://accounts.spotify.com; object-src 'none'; base-uri 'none'">
+<title>Spotify Manager</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Spotify Manager</h1>
+  <span id="who"></span>
+  <button id="logout" hidden>Salir</button>
+</header>
+<p id="status" role="status"></p>
+<section id="loginView">
+  <p>Edita en bloque los nombres, descripciones y visibilidad de tus playlists.</p>
+  <button id="login" class="primary">Entrar con Spotify</button>
+</section>
+<main id="app" hidden>
+  <div class="bar">
+    <input id="filter" type="search" placeholder="Filtrar por nombre o descripción">
+    <label><input id="all" type="checkbox"> Seleccionar las visibles</label>
+    <span id="count"></span>
+  </div>
+  <fieldset>
+    <legend>Acciones sobre las seleccionadas</legend>
+    <div class="bar">
+      <input id="find" placeholder="Buscar en el nombre">
+      <input id="replace" placeholder="Reemplazar por">
+      <button data-act="replace">Reemplazar</button>
+    </div>
+    <div class="bar">
+      <input id="prefix" placeholder="Prefijo">
+      <input id="suffix" placeholder="Sufijo">
+      <button data-act="affix">Añadir al nombre</button>
+    </div>
+    <div class="bar">
+      <input id="desc" class="wide" maxlength="300" placeholder="Descripción. {nombre} se sustituye por el de cada playlist">
+      <button data-act="desc">Poner descripción</button>
+      <button data-act="artists">Generar según artistas</button>
+    </div>
+    <div class="bar">
+      <button data-act="public">Hacer públicas</button>
+      <button data-act="private">Hacer privadas</button>
+    </div>
+  </fieldset>
+  <div class="bar">
+    <button id="apply" class="primary" disabled>Revisar y aplicar</button>
+    <button id="discard" disabled>Descartar cambios</button>
+    <button id="backup">Descargar copia (JSON)</button>
+    <button id="undo" disabled>Deshacer la última aplicación</button>
+  </div>
+  <table>
+    <thead><tr><th></th><th>Nombre</th><th>Descripción</th><th>Pública</th><th>Canciones</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<dialog id="review">
+  <h2>Cambios que se van a aplicar</h2>
+  <ul id="changes"></ul>
+  <form method="dialog" class="bar">
+    <button value="ok" class="primary">Aplicar</button>
+    <button value="no">Cancelar</button>
+  </form>
+</dialog>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
