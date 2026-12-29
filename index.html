@@ -10,12 +10,12 @@
 <title>Spotify Manager</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2.2.0">
+<link rel="stylesheet" href="styles.css?v=2.3.0">
 </head>
 <body>
 <header class="top">
   <h1>Spotify Manager</h1>
-  <span class="ver">v2.2.0</span>
+  <span class="ver">v2.3.0</span>
   <span id="who"></span>
   <button type="button" id="sound" class="cap" aria-pressed="false">Sonido no</button>
   <button type="button" id="logout" class="cap" hidden>Salir</button>
@@ -31,7 +31,7 @@
     <button type="button" id="login" class="go">Entrar con Spotify</button>
   </section>
   <main id="app" hidden>
-    <div id="work" data-view="names">
+    <div id="work">
       <div class="console">
         <div class="tabs" role="tablist" aria-label="Qué quieres cambiar"><button type="button" role="tab" id="tab-names" aria-controls="bank-names" aria-selected="true" tabindex="0">Nombres</button><button type="button" role="tab" id="tab-desc" aria-controls="bank-desc" aria-selected="false" tabindex="-1">Descripción</button><button type="button" role="tab" id="tab-vis" aria-controls="bank-vis" aria-selected="false" tabindex="-1">Visibilidad</button><button type="button" role="tab" id="tab-copy" aria-controls="bank-copy" aria-selected="false" tabindex="-1">Copias</button></div>
         <div class="banks"><div class="bank" role="tabpanel" id="bank-names" aria-labelledby="tab-names"><div class="group"><div class="field"><label for="find">Buscar en el nombre</label><input id="find" autocomplete="off" ></div><div class="field"><label for="replace">Reemplazar por</label><input id="replace" autocomplete="off" ></div><button type="button" class="act" data-act="replace"><span>Reemplazar</span><b class="code" aria-hidden="true">00</b></button></div><div class="group"><div class="field"><label for="prefix">Prefijo</label><input id="prefix" autocomplete="off" ></div><div class="field"><label for="suffix">Sufijo</label><input id="suffix" autocomplete="off" ></div><button type="button" class="act" data-act="affix"><span>Añadir al nombre</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-desc" aria-labelledby="tab-desc" hidden><div class="group"><div class="field"><label for="desc">Descripción común</label><textarea id="desc" rows="3" maxlength="300" aria-describedby="descHelp"></textarea></div><p class="help" id="descHelp">{nombre} se sustituye por el de cada playlist.</p><button type="button" class="act" data-act="desc"><span>Poner descripción</span><b class="code" aria-hidden="true">00</b></button></div><div class="group"><p class="help">Escribe «Con A, B y más.» a partir de los artistas más repetidos.</p><button type="button" class="act" data-act="artists"><span>Generar según artistas</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-vis" aria-labelledby="tab-vis" hidden><div class="group"><button type="button" class="act" data-act="public"><span>Hacer públicas</span><b class="code" aria-hidden="true">00</b></button><button type="button" class="act" data-act="private"><span>Hacer privadas</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-copy" aria-labelledby="tab-copy" hidden><div class="group"><p class="help">Guarda nombres, descripciones y visibilidad actuales de todas tus playlists.</p><button type="button" id="backup" class="act"><span>Descargar copia (JSON)</span></button></div><div class="group"><p class="help" id="undoHelp">Todavía no hay nada que deshacer.</p><button type="button" id="undo" class="act" aria-describedby="undoHelp" disabled><span>Deshacer la última aplicación</span></button></div></div></div>
@@ -70,6 +70,6 @@
   </form>
 </dialog>
 <script src="config.js"></script>
-<script src="app.js?v=2.2.0"></script>
+<script src="app.js?v=2.3.0"></script>
 </body>
 </html>

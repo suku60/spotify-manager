@@ -367,7 +367,6 @@ function chirp() {
 /* ---------- Pestañas ---------- */
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function openTab(tab) {
-  $('work').dataset.view = tab.id.slice(4);
   for (const t of tabs) {
     t.setAttribute('aria-selected', t === tab);
     t.tabIndex = t === tab ? 0 : -1;

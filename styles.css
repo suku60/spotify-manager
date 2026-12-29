@@ -76,7 +76,7 @@ input[type=checkbox]:indeterminate::after{content:"";width:.8rem;height:3px;back
 .switch input::after,.switch input:checked::after{content:"";width:1rem;height:1rem;border:0;border-radius:50%;background:var(--lilac);transform:none}
 .switch input:checked::after{background:#000;transform:translateX(1.25rem)}
 
-#rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(27rem,100%),1fr));gap:.375rem .75rem;align-items:start}
+#rows{display:grid;grid-template-columns:minmax(0,1fr);gap:.375rem}
 #rows li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.375rem;align-items:start;content-visibility:auto;contain-intrinsic-size:auto 3.25rem}
 .pick{display:grid;grid-template-columns:1.5rem 2.75rem;align-items:center;gap:.25rem;min-height:44px;background:var(--peri);color:#000;border-radius:999px 0 0 999px;padding:0 .25rem 0 .75rem;cursor:pointer}
 .pick b{font:800 1.375rem/1 var(--disp);text-align:right;font-variant-numeric:tabular-nums}
@@ -85,20 +85,17 @@ input[type=checkbox]:indeterminate::after{content:"";width:.8rem;height:3px;back
 .pick input:checked{background:#000;border-color:#000}
 .pick input:checked::after{border-color:var(--gold)}
 #rows li.selected .pick{background:var(--gold)}
-.body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .5rem;align-items:center;min-width:0}
+.body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name meta" "desc desc";gap:.25rem .5rem;align-items:center;min-width:0}
+.f-name{grid-area:name;min-width:0}
+.f-desc{grid-area:desc;min-width:0}
+.meta{grid-area:meta;display:flex;flex-wrap:wrap;gap:0 .5rem;align-items:center;min-width:6.75rem}
 .body input:not([type=checkbox]){font-weight:700}
 .body textarea{display:block;resize:none;line-height:1.35;padding-block:.55rem}
-.meta{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.25rem .5rem;align-items:center}
-/* La lista enseña solo lo que se está editando */
-[data-view=names] :is(.f-desc,.switch),[data-view=desc] .switch{display:none}
-[data-view=vis] .f-desc,[data-view=copy] .f-desc{display:none}
-[data-view=vis] .switch,[data-view=copy] .switch{min-width:6.5rem}
-[data-view=desc] #rows{grid-template-columns:minmax(0,1fr)}
-[data-view=desc] .body{grid-template-columns:minmax(0,1fr)}
-[data-view=desc] .meta:not(:has(.tag:not([hidden]))){display:none}
-@container (min-width:44rem){
-  [data-view=desc] .body{grid-template-columns:minmax(12rem,1fr) minmax(0,2.5fr) 7.5rem}
-  [data-view=desc] .meta{display:flex!important}
+@container (min-width:34rem){
+  .body{grid-template-columns:minmax(9rem,1fr) minmax(0,2fr) 6.75rem;grid-template-areas:"name desc meta"}
+}
+@container (min-width:56rem){
+  .body{grid-template-columns:minmax(12rem,1fr) minmax(0,2.5fr) 15rem}
 }
 .tag{background:var(--peach);color:#000;font:800 1rem var(--disp);text-transform:uppercase;border-radius:999px;padding:.2rem .75rem}
 #empty{display:grid;gap:.75rem;justify-items:start;padding:1rem 0}
@@ -172,21 +169,29 @@ dialog form .go{flex:1}
   .act .code{min-width:2.5rem}
   .dock{grid-template-columns:1fr}
 }
-@media (max-width:21rem){
-  .library h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  [data-view=vis] .body,[data-view=copy] .body{grid-template-columns:minmax(0,1fr)}
-}
 .body input:not([type=checkbox]),.body textarea{padding-inline:.75rem;text-overflow:ellipsis}
 @media (max-width:30rem){
   .pick{padding-left:.5rem}
-  [data-view=vis] .switch,[data-view=copy] .switch{min-width:0;flex-direction:column;gap:0;font-size:.75rem}
+  .meta{min-width:0}
 }
 select{width:100%;min-width:0;min-height:44px;background:#000;border:2px solid #7d70b5;border-radius:999px;padding:.4rem .75rem;font-size:1rem;cursor:pointer}
 select:focus{border-color:var(--peri)}
 @media (max-width:44.99rem){
   .library h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-@media (min-width:80rem){
+@media (min-width:90rem){
   .listhead{grid-template-columns:auto minmax(12rem,1fr) 16rem auto}
   .selbar{grid-column:auto}
+}
+
+/* Barras de scroll: píldora lila sobre negro, dorada al agarrarla */
+@supports selector(::-webkit-scrollbar){
+  ::-webkit-scrollbar{width:14px;height:14px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:#000}
+  ::-webkit-scrollbar-thumb{background:var(--lilac);border:3px solid #000;border-radius:999px;min-height:44px}
+  ::-webkit-scrollbar-thumb:hover{background:var(--peach)}
+  ::-webkit-scrollbar-thumb:active{background:var(--gold)}
+}
+@supports not selector(::-webkit-scrollbar){
+  *{scrollbar-color:var(--lilac) #000;scrollbar-width:thin}
 }

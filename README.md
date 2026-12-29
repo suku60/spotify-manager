@@ -1,4 +1,4 @@
-# Spotify Manager v2.2.0
+# Spotify Manager v2.3.0
 
 Edición en bloque de nombres, descripciones y visibilidad de tus playlists. Web estática, sin servidor (OAuth con PKCE).
 
