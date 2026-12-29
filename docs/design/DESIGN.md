@@ -12,3 +12,4 @@ Tipos (locales, licencia OFL): Big Shoulders Display 800 en mayúsculas para mar
 Forma: píldoras y bloques planos, separados por 4px de negro. Sin degradados, sombras ni brillos.
 Movimiento: cambio de color instantáneo al pulsar, sin transiciones. Sonido opcional, apagado por defecto.
 Estados: todo estado lleva texto además de color.
+Lista: ocupa todo el ancho; la pestaña activa decide qué campo se ve (nombre, descripción o visibilidad) y el filtro queda fijo al hacer scroll.

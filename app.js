@@ -159,15 +159,15 @@ function row(p, i) {
     name.value = p.name = v || p.original.name;
     mark();
   };
-  const desc = el('textarea', { id: id + 'd', value: p.description, maxLength: 300, rows: 2 });
+  const desc = el('textarea', { id: id + 'd', value: p.description, maxLength: 300, rows: 1, placeholder: 'Sin descripción' });
   desc.onchange = () => { desc.value = p.description = desc.value.replace(/\s*\n\s*/g, ' '); mark(); };
   const pub = el('input', { type: 'checkbox', checked: p.public });
   const pubText = el('span', { textContent: p.public ? 'Pública' : 'Privada' });
   pub.onchange = () => { p.public = pub.checked; pubText.textContent = p.public ? 'Pública' : 'Privada'; mark(); };
 
   li.append(pick, el('div', { className: 'body' },
-    el('label', { htmlFor: id + 'n', textContent: 'Nombre' }), name,
-    el('label', { htmlFor: id + 'd', textContent: 'Descripción' }), desc,
+    el('div', { className: 'f-name' }, el('label', { htmlFor: id + 'n', className: 'sr', textContent: 'Nombre' }), name),
+    el('div', { className: 'f-desc' }, el('label', { htmlFor: id + 'd', className: 'sr', textContent: 'Descripción' }), desc),
     el('div', { className: 'meta' }, el('label', { className: 'switch' }, pub, pubText), tag)));
   li.classList.toggle('changed', isChanged(p));
   li.classList.toggle('selected', p.selected);
@@ -354,6 +354,7 @@ function chirp() {
 /* ---------- Pestañas ---------- */
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function openTab(tab) {
+  $('work').dataset.view = tab.id.slice(4);
   for (const t of tabs) {
     t.setAttribute('aria-selected', t === tab);
     t.tabIndex = t === tab ? 0 : -1;
