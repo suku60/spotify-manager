@@ -102,9 +102,22 @@ async function load() {
 }
 
 /* ---------- Interfaz ---------- */
+const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
+const hasDesc = p => p.description.trim() ? 1 : 0;
+const SORTS = {
+  most: (a, b) => (b.total || 0) - (a.total || 0) || byName(a, b),
+  least: (a, b) => (a.total || 0) - (b.total || 0) || byName(a, b),
+  az: byName,
+  za: (a, b) => byName(b, a),
+  nodesc: (a, b) => hasDesc(a) - hasDesc(b) || byName(a, b),
+  desc: (a, b) => hasDesc(b) - hasDesc(a) || byName(a, b)
+};
+// filter() devuelve una copia: ordenar no altera el orden original
 const visible = () => {
   const q = $('filter').value.toLowerCase();
-  return playlists.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(q));
+  const shown = playlists.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(q));
+  const order = SORTS[$('sort').value];
+  return order ? shown.sort(order) : shown;
 };
 const isChanged = p => Object.keys(changesOf(p)).length > 0;
 
@@ -393,6 +406,7 @@ $('logout').onclick = () => {
   location.assign(REDIRECT);
 };
 $('filter').oninput = render;
+$('sort').onchange = render;
 $('clearFilter').onclick = () => { $('filter').value = ''; render(); $('filter').focus(); };
 $('all').onchange = () => { visible().forEach(p => p.selected = $('all').checked); render(); };
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => run(() => bulk(b.dataset.act)));

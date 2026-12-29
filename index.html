@@ -10,12 +10,12 @@
 <title>Spotify Manager</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2.1.0">
+<link rel="stylesheet" href="styles.css?v=2.2.0">
 </head>
 <body>
 <header class="top">
   <h1>Spotify Manager</h1>
-  <span class="ver">v2.1.0</span>
+  <span class="ver">v2.2.0</span>
   <span id="who"></span>
   <button type="button" id="sound" class="cap" aria-pressed="false">Sonido no</button>
   <button type="button" id="logout" class="cap" hidden>Salir</button>
@@ -40,6 +40,7 @@
         <div class="listhead">
         <h2 id="listTitle">Tus playlists</h2>
         <div class="field"><label for="filter" class="sr">Filtrar por nombre o descripción</label><input id="filter" autocomplete="off" type="search" placeholder="Filtrar por nombre o descripción"></div>
+          <div class="field sortbox"><label for="sort" class="sr">Ordenar playlists</label><select id="sort"><option value="">Orden de Spotify</option><option value="most">Más canciones primero</option><option value="least">Menos canciones primero</option><option value="az">Nombre: A a Z</option><option value="za">Nombre: Z a A</option><option value="nodesc">Sin descripción primero</option><option value="desc">Con descripción primero</option></select></div>
         <div class="selbar">
           <label class="check"><input id="all" type="checkbox"><span>Seleccionar las visibles</span></label>
           <p id="count" aria-live="polite"></p>
@@ -69,6 +70,6 @@
   </form>
 </dialog>
 <script src="config.js"></script>
-<script src="app.js?v=2.1.0"></script>
+<script src="app.js?v=2.2.0"></script>
 </body>
 </html>
