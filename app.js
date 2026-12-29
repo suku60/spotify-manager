@@ -3,16 +3,23 @@ const $ = id => document.getElementById(id);
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let me, playlists = [], busy = false, stopped = false;
+let me, playlists = [], busy = false, stopped = false, pending = 0;
 
 const say = (t, error = false) => {
   $('statusBox').hidden = !t;
   $('statusBox').classList.toggle('error', error);
-  $('status').textContent = error ? 'Error: ' + t : t;
+  const text = error ? 'Error: ' + t : t;
+  if (text && $('status').textContent !== text) animate($('statusBox'), [{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }]);
+  $('status').textContent = text;
   if (!error) $('retry').hidden = true;
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const code = n => String(n).padStart(2, '0');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE_OUT = 'cubic-bezier(.2,.8,.2,1)';
+// Con movimiento reducido no se anima nada: el estado final ya está pintado
+const animate = (node, frames, duration = 200, options = {}) =>
+  calm.matches ? null : node.animate(frames, { duration, easing: EASE_OUT, ...options });
 
 /* ---------- Autenticación (Authorization Code + PKCE) ---------- */
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -141,6 +148,8 @@ function counters() {
   $('pending').classList.toggle('dirty', n > 0);
   $('apply').textContent = n ? `Revisar y aplicar ${code(n)}` : 'Revisar y aplicar';
   $('apply').disabled = $('discard').disabled = busy || !n;
+  if (n && n !== pending) animate($('apply'), [{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], 320);
+  pending = n;
   const saved = !!(me && localStorage.getItem('undo:' + me.id));
   $('undo').disabled = busy || n > 0 || !saved;
   $('undoHelp').textContent = !saved ? 'Todavía no hay nada que deshacer.'
@@ -155,15 +164,22 @@ function row(p, i) {
   const mark = () => {
     li.classList.toggle('changed', isChanged(p));
     li.classList.toggle('selected', p.selected);
+    if (tag.hidden && isChanged(p)) animate(tag, [{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }]);
     tag.hidden = !isChanged(p);
+    label();
     counters();
+  };
+  // Cada control dice de qué playlist es (se actualiza al renombrar)
+  const label = () => {
+    select.setAttribute('aria-label', 'Seleccionar ' + p.name);
+    desc.setAttribute('aria-label', 'Descripción de ' + p.name);
+    pub.setAttribute('aria-label', `${p.public ? 'Pública' : 'Privada'}: ${p.name}`);
   };
   const select = el('input', { type: 'checkbox', checked: p.selected });
   select.onchange = () => { p.selected = select.checked; mark(); };
   const pick = el('label', { className: 'pick' }, select,
     el('b', { textContent: p.total === '' ? '—' : p.total }),
     el('small', { textContent: p.total === 1 ? 'canción' : 'canciones' }));
-  select.setAttribute('aria-label', 'Seleccionar ' + p.name);
 
   const name = el('input', { id: id + 'n', value: p.name, maxLength: 100, autocomplete: 'off' });
   name.onchange = () => {
@@ -175,6 +191,7 @@ function row(p, i) {
   const desc = el('textarea', { id: id + 'd', value: p.description, maxLength: 300, rows: 1, placeholder: 'Sin descripción' });
   desc.onchange = () => { desc.value = p.description = desc.value.replace(/\s*\n\s*/g, ' '); mark(); };
   const pub = el('input', { type: 'checkbox', checked: p.public });
+  pub.setAttribute('role', 'switch');
   const pubText = el('span', { textContent: p.public ? 'Pública' : 'Privada' });
   pub.onchange = () => { p.public = pub.checked; pubText.textContent = p.public ? 'Pública' : 'Privada'; mark(); };
 
@@ -185,6 +202,9 @@ function row(p, i) {
   li.classList.toggle('changed', isChanged(p));
   li.classList.toggle('selected', p.selected);
   tag.hidden = !isChanged(p);
+  label();
+  li.dataset.id = p.id;
+  li.mark = mark;
   return li;
 }
 
@@ -199,10 +219,20 @@ function render() {
   counters();
 }
 
-function progress(i, total) {
+// Sin total conocido la barra es indeterminada; con total, avanza
+function progress(done, total) {
+  const bar = $('progress');
   $('meter').hidden = false;
-  $('progress').max = total;
-  $('progress').value = i;
+  $('stop').hidden = !total;
+  bar.classList.toggle('unknown', !total);
+  if (total) {
+    bar.setAttribute('aria-valuemax', total);
+    bar.setAttribute('aria-valuenow', done);
+    $('fill').style.scale = `${done / total} 1`;
+  } else {
+    bar.removeAttribute('aria-valuenow');
+    $('fill').style.scale = '';
+  }
 }
 
 async function describeByArtists(p) {
@@ -216,6 +246,13 @@ async function describeByArtists(p) {
   }
   const top = [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(a => a[0]);
   if (top.length) p.description = `Con ${top.join(', ')} y más.`.slice(0, 300);
+}
+
+// Un único destello sobre las filas afectadas, como mucho las primeras 40
+function flash(list) {
+  const ids = new Set(list.map(p => p.id));
+  [...$('rows').children].filter(li => ids.has(li.dataset.id)).slice(0, 40).forEach(li =>
+    animate(li.querySelector('.body'), [{ opacity: .25 }, { opacity: 1 }], 480));
 }
 
 async function bulk(act) {
@@ -241,10 +278,13 @@ async function bulk(act) {
         progress(i, chosen.length);
         say(`Analizando ${i + 1} de ${chosen.length}: ${p.name}`);
         await describeByArtists(p);
+        progress(i + 1, chosen.length);
       }
     }
   } finally { render(); }
-  const n = chosen.filter((p, i) => JSON.stringify(fields(p)) !== before[i]).length;
+  const touched = chosen.filter((p, i) => JSON.stringify(fields(p)) !== before[i]);
+  flash(touched);
+  const n = touched.length;
   say((stopped ? 'Detenido. ' : '') +
     (n ? `${plural(n, 'playlist preparada', 'playlists preparadas')}. Aún no se ha cambiado nada en Spotify.` : 'Ninguna playlist cambia con esa acción.') +
     (cut ? ` ${plural(cut, 'texto recortado', 'textos recortados')} por el límite de Spotify.` : ''));
@@ -265,6 +305,7 @@ async function send(list) {
       Object.assign(p, body);
       Object.assign(p.original, body);
       ok++;
+      progress(ok, list.length);
       await sleep(250);
     }
     say(stopped ? `Detenido: ${ok} de ${list.length} aplicadas. El resto sigue pendiente.`
@@ -296,6 +337,22 @@ function review(onCancel) {
   $('review').showModal();
 }
 
+// La salida (140 ms) es más corta que la entrada (320 ms)
+let closing = false;
+async function closeReview(value) {
+  const d = $('review');
+  if (closing || !d.open) return;
+  closing = true;
+  const options = { fill: 'forwards', easing: 'cubic-bezier(.4,0,1,1)' };
+  const out = animate(d, [{ opacity: 1, translate: '0 0', scale: 1 }, { opacity: 0, translate: '0 12px', scale: .97 }], 140, options);
+  const shade = out && animate(d, [{ opacity: 1 }, { opacity: 0 }], 140, { ...options, pseudoElement: '::backdrop' });
+  if (out) await out.finished.catch(() => {});
+  d.close(value);
+  out?.cancel();
+  shade?.cancel();
+  closing = false;
+}
+
 function undo() {
   const saved = JSON.parse(localStorage.getItem('undo:' + me.id) || '[]');
   for (const { id, body } of saved) {
@@ -319,6 +376,7 @@ function backup() {
 // Evita que dos operaciones largas se pisen
 async function run(fn) {
   if (busy) return;
+  const opener = document.activeElement;
   busy = true;
   stopped = false;
   $('work').inert = true;
@@ -329,6 +387,8 @@ async function run(fn) {
     $('work').inert = false;
     $('meter').hidden = true;
     counters();
+    // inert quita el foco: se devuelve a donde estaba (o a Descartar/filtro)
+    if (document.activeElement === document.body || !document.activeElement.getClientRects().length) (opener !== document.body && opener?.getClientRects().length && !opener.disabled ? opener : $('filter')).focus({ preventScroll: true });
   }
 }
 
@@ -341,8 +401,13 @@ function showLogin() {
 
 async function start() {
   $('retry').hidden = true;
-  try { await load(); }
+  progress(0);
+  try {
+    await load();
+    animate($('rows'), [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], 320);
+  }
   catch (e) { say(e.message, true); $('retry').hidden = !sessionStorage.getItem('token'); }
+  finally { $('meter').hidden = true; }
 }
 
 /* ---------- Sonido (opcional) ---------- */
@@ -367,6 +432,9 @@ function chirp() {
 /* ---------- Pestañas ---------- */
 const tabs = [...document.querySelectorAll('[role=tab]')];
 function openTab(tab) {
+  const from = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'), to = tabs.indexOf(tab);
+  if (from === to) return;
+  document.querySelector('.banks').style.setProperty('--dir', to > from ? 1 : -1);
   for (const t of tabs) {
     t.setAttribute('aria-selected', t === tab);
     t.tabIndex = t === tab ? 0 : -1;
@@ -377,9 +445,9 @@ tabs.forEach((t, i) => {
   t.onclick = () => openTab(t);
   t.onkeydown = e => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!step) return;
+    const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs.at(-1) : step && tabs[(i + step + tabs.length) % tabs.length];
+    if (!next) return;
     e.preventDefault();
-    const next = tabs[(i + step + tabs.length) % tabs.length];
     openTab(next);
     next.focus();
   };
@@ -398,6 +466,7 @@ $('retry').onclick = () => start();
 $('logout').onclick = () => {
   if (changed().length && $('logout').dataset.sure !== '1') {
     $('logout').dataset.sure = '1';
+    setTimeout(() => delete $('logout').dataset.sure, 5000);
     return say('Tienes cambios sin aplicar. Pulsa Salir otra vez para descartarlos.', true);
   }
   playlists = [];
@@ -405,17 +474,30 @@ $('logout').onclick = () => {
   location.assign(REDIRECT);
 };
 $('filter').oninput = render;
-$('sort').onchange = render;
+$('sort').onchange = () => {
+  render();
+  animate($('rows'), [{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }]);
+};
 $('clearFilter').onclick = () => { $('filter').value = ''; render(); $('filter').focus(); };
-$('all').onchange = () => { visible().forEach(p => p.selected = $('all').checked); render(); };
+$('all').onchange = () => {
+  const on = $('all').checked;
+  visible().forEach(p => p.selected = on);
+  for (const li of $('rows').children) {
+    li.querySelector('.pick input').checked = on;
+    li.classList.toggle('selected', on);
+  }
+  counters();
+};
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => run(() => bulk(b.dataset.act)));
 $('stop').onclick = () => { stopped = true; say('Deteniendo…'); };
 $('apply').onclick = () => review();
 $('discard').onclick = () => { playlists.forEach(p => Object.assign(p, p.original)); render(); say('Cambios descartados.'); };
 $('undo').onclick = undo;
 $('backup').onclick = backup;
-$('close').onclick = () => $('review').close('no');
-$('review').onclick = e => { if (e.target === $('review')) $('review').close('no'); };
+$('close').onclick = () => closeReview('no');
+$('review').onclick = e => { if (e.target === $('review')) closeReview('no'); };
+$('review').oncancel = e => { e.preventDefault(); closeReview('no'); };
+$('review').querySelector('form').onsubmit = e => { e.preventDefault(); closeReview(e.submitter.value); };
 window.onbeforeunload = e => { if (busy || changed().length) e.preventDefault(); };
 
 (async () => {

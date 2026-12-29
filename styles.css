@@ -1,7 +1,7 @@
 @font-face{font-family:Disp;src:url(fonts/display.woff2) format("woff2");font-weight:800;font-display:swap}
 @font-face{font-family:Text;src:url(fonts/text.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:Text;src:url(fonts/text-bold.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{color-scheme:dark;--bg:#000;--ink:#f4f0ff;--mute:#b9b2d6;--lilac:#c5b3ff;--peach:#ffb48a;--gold:#ffc33a;--peri:#8aa8ff;--gap:4px;--rail:10px;--disp:Disp,"Arial Narrow",sans-serif}
+:root{color-scheme:dark;--bg:#000;--ink:#f4f0ff;--mute:#b9b2d6;--lilac:#c5b3ff;--peach:#ffb48a;--gold:#ffc33a;--peri:#8aa8ff;--gap:4px;--rail:10px;--ease-out:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);--d1:120ms;--d2:200ms;--d3:320ms;--disp:Disp,"Arial Narrow",sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding:9rem 0 11rem}
@@ -106,10 +106,10 @@ input[type=checkbox]:indeterminate::after{content:"";width:.8rem;height:3px;back
 #pending{color:var(--mute)}
 #pending.dirty{color:var(--peach);font-weight:700}
 .meter{display:flex;gap:.5rem;align-items:center}
-progress{flex:1;min-width:0;height:1rem;appearance:none;-webkit-appearance:none;border:0;border-radius:999px;overflow:hidden;background:#2b2740}
-progress::-webkit-progress-bar{background:#2b2740}
-progress::-webkit-progress-value{background:var(--peri)}
-progress::-moz-progress-bar{background:var(--peri)}
+.bar{flex:1;min-width:0;height:1rem;border-radius:999px;overflow:hidden;background:#2b2740}
+.bar i{display:block;height:100%;background:var(--peri);transform-origin:left;transition:scale var(--d3) var(--ease-out)}
+.bar.unknown i{width:35%;animation:loading 1.2s cubic-bezier(.65,0,.35,1) infinite}
+@keyframes loading{from{translate:-100% 0}to{translate:290% 0}}
 
 dialog{background:#000;color:var(--ink);border:6px solid var(--lilac);border-radius:2rem 1rem 1rem 1rem;padding:0;width:min(44rem,calc(100vw - 1rem));max-height:min(85dvh,50rem);overscroll-behavior:contain}
 dialog[open]{display:flex;flex-direction:column}
@@ -194,4 +194,28 @@ select:focus{border-color:var(--peri)}
 }
 @supports not selector(::-webkit-scrollbar){
   *{scrollbar-color:var(--lilac) #000;scrollbar-width:thin}
+}
+
+/* Movimiento: responde a lo que haces. Desplazar solo con translate/scale/opacity */
+button,.act span,.act .code,.pick,input[type=checkbox],.body textarea,.body input,select{transition:background-color var(--d2) var(--ease-out),border-color var(--d2) var(--ease-out),color var(--d2) var(--ease-out),scale var(--d1) var(--ease-out),filter var(--d1)}
+button:active:not(:disabled){scale:.96}
+.pick:active{scale:.95}
+input[type=checkbox]:active{scale:.9}
+.pick input:checked::after,.check input:checked::after{animation:tick var(--d2) var(--ease-out)}
+@keyframes tick{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
+.switch input::after{transition:transform var(--d2) var(--ease-out),background-color var(--d2) var(--ease-out)}
+#rows .pick b{transition:translate var(--d2) var(--ease-out)}
+#rows li.selected .pick b{translate:-3px 0}
+#work{transition:opacity var(--d2)}
+.banks{overflow:hidden;padding:4px;margin-inline:-4px}
+.bank{animation:bank-in var(--d3) var(--ease-out)}
+@keyframes bank-in{from{opacity:0;translate:calc(var(--dir,1) * 28px) 0}}
+dialog[open]{animation:dialog-in var(--d3) var(--ease-out)}
+dialog[open]::backdrop{animation:fade-in var(--d3) var(--ease-out)}
+@keyframes dialog-in{from{opacity:0;translate:0 24px;scale:.95}}
+@keyframes fade-in{from{opacity:0}}
+.meter:not([hidden]),#retry:not([hidden]),#empty:not([hidden]){animation:fade-in var(--d2) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after,*::backdrop{animation:none!important;transition:none!important}
+  button:active,.pick:active,input:active{scale:none!important}
 }
