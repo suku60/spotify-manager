@@ -1,4 +1,4 @@
-# Spotify Manager v1.0.0
+# Spotify Manager v2.0.0
 
 Edición en bloque de nombres, descripciones y visibilidad de tus playlists. Web estática, sin servidor (OAuth con PKCE).
 
@@ -17,3 +17,6 @@ Panel de Spotify → tu app → **User Management** → nombre y correo de su cu
 - Nada se modifica en Spotify hasta pulsar **Aplicar**.
 - "Deshacer" recupera la última aplicación en ese navegador. Spotify puede ignorar una descripción vacía, así que borrar una recién añadida quizá haya que hacerlo a mano.
 - La API no gestiona carpetas ni el orden de tu biblioteca.
+
+## Diseño
+Contrato, tokens y auditoría en `docs/design/`. Tipografías Big Shoulders Display y Barlow Semi Condensed (OFL, en `fonts/`).

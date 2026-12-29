@@ -3,9 +3,16 @@ const $ = id => document.getElementById(id);
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let me, playlists = [], busy = false;
+let me, playlists = [], busy = false, stopped = false;
 
-const say = t => { $('status').textContent = t; };
+const say = (t, error = false) => {
+  $('statusBox').hidden = !t;
+  $('statusBox').classList.toggle('error', error);
+  $('status').textContent = error ? 'Error: ' + t : t;
+  if (!error) $('retry').hidden = true;
+};
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const code = n => String(n).padStart(2, '0');
 
 /* ---------- Autenticación (Authorization Code + PKCE) ---------- */
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -26,7 +33,7 @@ async function token(params) {
   const r = await fetch('https://accounts.spotify.com/api/token', {
     method: 'POST', body: new URLSearchParams({ client_id: CONFIG.clientId, ...params })
   });
-  if (!r.ok) { sessionStorage.removeItem('token'); throw new Error('La sesión ha caducado. Vuelve a entrar.'); }
+  if (!r.ok) { sessionStorage.removeItem('token'); showLogin(); throw new Error('La sesión ha caducado. Vuelve a entrar.'); }
   const t = await r.json();
   const old = JSON.parse(sessionStorage.getItem('token') || '{}');
   sessionStorage.setItem('token', JSON.stringify({
@@ -73,6 +80,7 @@ const changed = () => playlists.filter(p => Object.keys(changesOf(p)).length);
 
 async function load() {
   me = await api('/me');
+  say('Cargando playlists…');
   $('who').textContent = me.display_name || me.id;
   const found = [];
   for (let offset = 0; ; offset += 50) {
@@ -89,7 +97,7 @@ async function load() {
     row.original = fields(row);
     return row;
   });
-  say(`${playlists.length} playlists tuyas. Las de otros usuarios no se pueden editar.`);
+  say('');
   render();
 }
 
@@ -98,43 +106,95 @@ const visible = () => {
   const q = $('filter').value.toLowerCase();
   return playlists.filter(p => (p.name + ' ' + p.description).toLowerCase().includes(q));
 };
+const isChanged = p => Object.keys(changesOf(p)).length > 0;
 
-function input(type, value, onchange) {
-  const el = document.createElement('input');
-  el.type = type;
-  if (type === 'checkbox') el.checked = value; else el.value = value;
-  el.onchange = () => onchange(type === 'checkbox' ? el.checked : el.value);
-  return el;
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
 }
 
 function counters() {
-  const n = changed().length;
-  $('count').textContent = `${playlists.filter(p => p.selected).length} seleccionadas · ${n} con cambios`;
+  const shown = visible(), n = changed().length;
+  const selected = playlists.filter(p => p.selected).length;
+  const target = shown.filter(p => p.selected).length;
+  $('count').textContent = plural(selected, 'seleccionada', 'seleccionadas') +
+    (selected > target ? ` (${selected - target} fuera del filtro, no se tocan)` : '');
+  document.querySelectorAll('.act .code').forEach(c => c.textContent = code(target));
+  document.querySelectorAll('[data-act]').forEach(b => b.disabled = busy || !target);
+  $('all').checked = shown.length > 0 && target === shown.length;
+  $('all').indeterminate = target > 0 && target < shown.length;
+  $('pending').textContent = n ? plural(n, 'playlist con cambios', 'playlists con cambios') : 'Sin cambios pendientes';
+  $('pending').classList.toggle('dirty', n > 0);
+  $('apply').textContent = n ? `Revisar y aplicar ${code(n)}` : 'Revisar y aplicar';
   $('apply').disabled = $('discard').disabled = busy || !n;
-  $('undo').disabled = busy || !localStorage.getItem('undo:' + me.id);
+  const saved = !!(me && localStorage.getItem('undo:' + me.id));
+  $('undo').disabled = busy || n > 0 || !saved;
+  $('undoHelp').textContent = !saved ? 'Todavía no hay nada que deshacer.'
+    : n ? 'Aplica o descarta los cambios pendientes antes de deshacer.'
+    : 'Recupera los valores anteriores a tu última aplicación.';
+}
+
+function row(p, i) {
+  const id = 'p' + i;
+  const li = el('li');
+  const tag = el('span', { className: 'tag', textContent: 'Con cambios' });
+  const mark = () => {
+    li.classList.toggle('changed', isChanged(p));
+    li.classList.toggle('selected', p.selected);
+    tag.hidden = !isChanged(p);
+    counters();
+  };
+  const select = el('input', { type: 'checkbox', checked: p.selected });
+  select.onchange = () => { p.selected = select.checked; mark(); };
+  const pick = el('label', { className: 'pick' }, select,
+    el('b', { textContent: p.total === '' ? '—' : p.total }),
+    el('small', { textContent: p.total === 1 ? 'canción' : 'canciones' }));
+  select.setAttribute('aria-label', 'Seleccionar ' + p.name);
+
+  const name = el('input', { id: id + 'n', value: p.name, maxLength: 100, autocomplete: 'off' });
+  name.onchange = () => {
+    const v = name.value.trim();
+    if (!v) say('El nombre no puede quedar vacío: se conserva el anterior.', true);
+    name.value = p.name = v || p.original.name;
+    mark();
+  };
+  const desc = el('textarea', { id: id + 'd', value: p.description, maxLength: 300, rows: 2 });
+  desc.onchange = () => { desc.value = p.description = desc.value.replace(/\s*\n\s*/g, ' '); mark(); };
+  const pub = el('input', { type: 'checkbox', checked: p.public });
+  const pubText = el('span', { textContent: p.public ? 'Pública' : 'Privada' });
+  pub.onchange = () => { p.public = pub.checked; pubText.textContent = p.public ? 'Pública' : 'Privada'; mark(); };
+
+  li.append(pick, el('div', { className: 'body' },
+    el('label', { htmlFor: id + 'n', textContent: 'Nombre' }), name,
+    el('label', { htmlFor: id + 'd', textContent: 'Descripción' }), desc,
+    el('div', { className: 'meta' }, el('label', { className: 'switch' }, pub, pubText), tag)));
+  li.classList.toggle('changed', isChanged(p));
+  li.classList.toggle('selected', p.selected);
+  tag.hidden = !isChanged(p);
+  return li;
 }
 
 function render() {
-  $('rows').replaceChildren(...visible().map(p => {
-    const tr = document.createElement('tr');
-    const mark = () => { tr.className = Object.keys(changesOf(p)).length ? 'changed' : ''; counters(); };
-    const cells = [
-      input('checkbox', p.selected, v => { p.selected = v; counters(); }),
-      input('text', p.name, v => { p.name = v.trim().slice(0, 100) || p.original.name; mark(); }),
-      input('text', p.description, v => { p.description = v.slice(0, 300); mark(); }),
-      input('checkbox', p.public, v => { p.public = v; mark(); }),
-      document.createTextNode(p.total)
-    ];
-    for (const c of cells) { const td = document.createElement('td'); td.append(c); tr.append(td); }
-    tr.className = Object.keys(changesOf(p)).length ? 'changed' : '';
-    return tr;
-  }));
+  const shown = visible();
+  $('rows').replaceChildren(...shown.map(row));
+  $('empty').hidden = shown.length > 0;
+  $('emptyText').textContent = playlists.length
+    ? 'Ninguna playlist coincide con el filtro.'
+    : 'No tienes playlists propias. Las de otros usuarios no se pueden editar.';
+  $('clearFilter').hidden = !playlists.length;
   counters();
+}
+
+function progress(i, total) {
+  $('meter').hidden = false;
+  $('progress').max = total;
+  $('progress').value = i;
 }
 
 async function describeByArtists(p) {
   const count = new Map();
-  for (let offset = 0; offset < 500; offset += 50) {
+  for (let offset = 0; offset < 500 && !stopped; offset += 50) {
     const page = await api(`/playlists/${p.id}/items?limit=50&offset=${offset}`);
     for (const it of page.items) {
       for (const a of (it.item || it.track)?.artists || []) count.set(a.name, (count.get(a.name) || 0) + 1);
@@ -148,47 +208,78 @@ async function describeByArtists(p) {
 async function bulk(act) {
   // Solo las seleccionadas que además se ven con el filtro actual
   const chosen = visible().filter(p => p.selected);
-  if (!chosen.length) return say('Selecciona al menos una playlist visible.');
+  if (!chosen.length) return say('Selecciona al menos una playlist visible.', true);
   const find = $('find').value;
-  for (const [i, p] of chosen.entries()) {
-    if (act === 'replace' && find) p.name = p.name.split(find).join($('replace').value).trim().slice(0, 100) || p.original.name;
-    if (act === 'affix') p.name = ($('prefix').value + p.name + $('suffix').value).slice(0, 100);
-    if (act === 'desc' && $('desc').value) p.description = $('desc').value.split('{nombre}').join(p.name).slice(0, 300);
-    if (act === 'public') p.public = true;
-    if (act === 'private') p.public = false;
-    if (act === 'artists') { say(`Analizando ${i + 1}/${chosen.length}: ${p.name}`); await describeByArtists(p); }
-  }
-  say('Cambios preparados. Todavía no se ha modificado nada en Spotify.');
-  render();
+  if (act === 'replace' && !find) return say('Escribe qué quieres buscar en el nombre.', true);
+  if (act === 'affix' && !$('prefix').value && !$('suffix').value) return say('Escribe un prefijo o un sufijo.', true);
+  if (act === 'desc' && !$('desc').value.trim()) return say('Escribe la descripción.', true);
+  const before = chosen.map(p => JSON.stringify(fields(p)));
+  let cut = 0;
+  const limit = (v, max) => { if (v.length > max) cut++; return v.slice(0, max); };
+  try {
+    for (const [i, p] of chosen.entries()) {
+      if (stopped) break;
+      if (act === 'replace') p.name = limit(p.name.split(find).join($('replace').value).trim(), 100) || p.original.name;
+      if (act === 'affix') p.name = limit($('prefix').value + p.name + $('suffix').value, 100);
+      if (act === 'desc') p.description = limit($('desc').value.replace(/\s*\n\s*/g, ' ').split('{nombre}').join(p.name), 300);
+      if (act === 'public') p.public = true;
+      if (act === 'private') p.public = false;
+      if (act === 'artists') {
+        progress(i, chosen.length);
+        say(`Analizando ${i + 1} de ${chosen.length}: ${p.name}`);
+        await describeByArtists(p);
+      }
+    }
+  } finally { render(); }
+  const n = chosen.filter((p, i) => JSON.stringify(fields(p)) !== before[i]).length;
+  say((stopped ? 'Detenido. ' : '') +
+    (n ? `${plural(n, 'playlist preparada', 'playlists preparadas')}. Aún no se ha cambiado nada en Spotify.` : 'Ninguna playlist cambia con esa acción.') +
+    (cut ? ` ${plural(cut, 'texto recortado', 'textos recortados')} por el límite de Spotify.` : ''));
 }
 
 async function send(list) {
   const done = [];
+  let ok = 0;
   try {
     for (const [i, { p, body }] of list.entries()) {
-      say(`Aplicando ${i + 1}/${list.length}: ${p.name}`);
+      if (stopped) break;
+      progress(i, list.length);
+      say(`Aplicando ${i + 1} de ${list.length}: ${p.name}`);
       // Se guarda el valor anterior antes de escribir, por si algo falla a medias
       done.push({ id: p.id, body: Object.fromEntries(Object.keys(body).map(k => [k, p.original[k]])) });
       localStorage.setItem('undo:' + me.id, JSON.stringify(done));
       await api('/playlists/' + p.id, { method: 'PUT', body: JSON.stringify(body) });
       Object.assign(p, body);
       Object.assign(p.original, body);
+      ok++;
       await sleep(250);
     }
-    say(`Hecho: ${list.length} playlists actualizadas.`);
+    say(stopped ? `Detenido: ${ok} de ${list.length} aplicadas. El resto sigue pendiente.`
+      : `Hecho: ${plural(ok, 'playlist actualizada', 'playlists actualizadas')}.`);
+  } catch (e) {
+    throw new Error(`${e.message} Aplicadas ${ok} de ${list.length}; el resto sigue pendiente.`);
   } finally { render(); }
 }
 
-function review() {
+function review(onCancel) {
   const list = changed().map(p => ({ p, body: changesOf(p) }));
-  const label = { name: 'nombre', description: 'descripción', public: 'pública' };
-  $('changes').replaceChildren(...list.flatMap(({ p, body }) => Object.entries(body).map(([k, v]) => {
-    const li = document.createElement('li');
-    li.textContent = `${p.original.name} · ${label[k]}: «${p.original[k]}» → «${v}»`;
-    return li;
-  })));
+  const label = { name: 'Nombre', description: 'Descripción', public: 'Visibilidad' };
+  const show = (k, v) => k === 'public' ? (v ? 'Pública' : 'Privada') : v || '(vacía)';
+  $('changes').replaceChildren(...list.map(({ p, body }) => el('li', {}, el('h3', { textContent: p.original.name }),
+    ...Object.entries(body).flatMap(([k, v]) => [
+      el('h4', { textContent: label[k] }),
+      el('p', { className: 'old' }, el('span', { textContent: 'Antes' }), show(k, p.original[k])),
+      el('p', { className: 'new' }, el('span', { textContent: 'Después' }), show(k, v)),
+      ...(k === 'description' && !v ? [el('p', { textContent: 'Aviso: Spotify puede ignorar una descripción vacía.' })] : [])
+    ]))));
+  $('confirm').textContent = `Aplicar ${code(list.length)}`;
   $('review').returnValue = 'no';
-  $('review').onclose = () => { if ($('review').returnValue === 'ok') run(() => send(list)); };
+  $('review').onclose = () => {
+    document.documentElement.classList.remove('locked');
+    if ($('review').returnValue === 'ok') run(() => send(list));
+    else if (onCancel) onCancel();
+  };
+  document.documentElement.classList.add('locked');
   $('review').showModal();
 }
 
@@ -199,7 +290,8 @@ function undo() {
     if (p) Object.assign(p, body);
   }
   render();
-  if (changed().length) review(); else say('No hay nada que deshacer.');
+  const revert = () => { playlists.forEach(p => Object.assign(p, p.original)); render(); };
+  if (changed().length) review(revert); else say('No hay nada que deshacer.');
 }
 
 function backup() {
@@ -207,28 +299,109 @@ function backup() {
     [JSON.stringify(playlists.map(p => ({ id: p.id, ...p.original })), null, 2)], { type: 'application/json' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'playlists-backup.json' });
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  say('Copia descargada: playlists-backup.json');
 }
 
 // Evita que dos operaciones largas se pisen
 async function run(fn) {
   if (busy) return;
   busy = true;
-  document.querySelector('main').inert = true;
-  try { await fn(); } catch (e) { say(e.message); render(); }
-  finally { busy = false; document.querySelector('main').inert = false; if (me) counters(); }
+  stopped = false;
+  $('work').inert = true;
+  counters();
+  try { await fn(); } catch (e) { say(e.message, true); }
+  finally {
+    busy = false;
+    $('work').inert = false;
+    $('meter').hidden = true;
+    counters();
+  }
 }
 
+function showLogin() {
+  $('loginView').before($('statusBox'));
+  $('loginView').hidden = false;
+  $('app').hidden = $('logout').hidden = true;
+  $('who').textContent = '';
+}
+
+async function start() {
+  $('retry').hidden = true;
+  try { await load(); }
+  catch (e) { say(e.message, true); $('retry').hidden = !sessionStorage.getItem('token'); }
+}
+
+/* ---------- Sonido (opcional) ---------- */
+let audio, soundOn = false;
+try { soundOn = localStorage.getItem('sound') === '1'; } catch {}
+function paintSound() {
+  $('sound').textContent = soundOn ? 'Sonido sí' : 'Sonido no';
+  $('sound').setAttribute('aria-pressed', soundOn);
+}
+function chirp() {
+  if (!soundOn) return;
+  audio ||= new AudioContext();
+  const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime;
+  osc.frequency.setValueAtTime(1320, t);
+  osc.frequency.setValueAtTime(1760, t + 0.04);
+  gain.gain.value = 0.04;
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + 0.08);
+}
+
+/* ---------- Pestañas ---------- */
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function openTab(tab) {
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', t === tab);
+    t.tabIndex = t === tab ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = t !== tab;
+  }
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => openTab(t);
+  t.onkeydown = e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    openTab(next);
+    next.focus();
+  };
+});
+
 /* ---------- Arranque ---------- */
+paintSound();
+document.addEventListener('click', e => { if (e.target.closest('button')) chirp(); });
+$('sound').onclick = () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem('sound', soundOn ? '1' : '0'); } catch {}
+  paintSound();
+};
 $('login').onclick = login;
-$('logout').onclick = () => { sessionStorage.clear(); location.assign(REDIRECT); };
+$('retry').onclick = () => start();
+$('logout').onclick = () => {
+  if (changed().length && $('logout').dataset.sure !== '1') {
+    $('logout').dataset.sure = '1';
+    return say('Tienes cambios sin aplicar. Pulsa Salir otra vez para descartarlos.', true);
+  }
+  playlists = [];
+  sessionStorage.clear();
+  location.assign(REDIRECT);
+};
 $('filter').oninput = render;
+$('clearFilter').onclick = () => { $('filter').value = ''; render(); $('filter').focus(); };
 $('all').onchange = () => { visible().forEach(p => p.selected = $('all').checked); render(); };
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => run(() => bulk(b.dataset.act)));
-$('apply').onclick = review;
-$('discard').onclick = () => { playlists.forEach(p => Object.assign(p, p.original)); render(); };
+$('stop').onclick = () => { stopped = true; say('Deteniendo…'); };
+$('apply').onclick = () => review();
+$('discard').onclick = () => { playlists.forEach(p => Object.assign(p, p.original)); render(); say('Cambios descartados.'); };
 $('undo').onclick = undo;
 $('backup').onclick = backup;
+$('close').onclick = () => $('review').close('no');
+$('review').onclick = e => { if (e.target === $('review')) $('review').close('no'); };
 window.onbeforeunload = e => { if (busy || changed().length) e.preventDefault(); };
 
 (async () => {
@@ -244,6 +417,7 @@ window.onbeforeunload = e => { if (busy || changed().length) e.preventDefault();
     if (!sessionStorage.getItem('token')) return;
     $('loginView').hidden = true;
     $('app').hidden = $('logout').hidden = false;
-    await load();
-  } catch (e) { say(e.message); }
+    document.querySelector('.dock').prepend($('statusBox'));
+    await start();
+  } catch (e) { say(e.message, true); }
 })();

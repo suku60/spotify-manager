@@ -2,71 +2,71 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.spotify.com https://accounts.spotify.com; object-src 'none'; base-uri 'none'">
 <title>Spotify Manager</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=2.0.0">
 </head>
 <body>
-<header>
-  <h1>Spotify Manager <small>v1.0.0</small></h1>
+<header class="top">
+  <h1>Spotify Manager</h1>
+  <span class="ver">v2.0.0</span>
   <span id="who"></span>
-  <button id="logout" hidden>Salir</button>
+  <button type="button" id="sound" class="cap" aria-pressed="false">Sonido no</button>
+  <button type="button" id="logout" class="cap" hidden>Salir</button>
 </header>
-<p id="status" role="status"></p>
-<section id="loginView">
-  <p>Edita en bloque los nombres, descripciones y visibilidad de tus playlists.</p>
-  <button id="login" class="primary">Entrar con Spotify</button>
-</section>
-<main id="app" hidden>
-  <div class="bar">
-    <input id="filter" type="search" placeholder="Filtrar por nombre o descripción">
-    <label><input id="all" type="checkbox"> Seleccionar las visibles</label>
-    <span id="count"></span>
+<div class="screen">
+  <div class="status" id="statusBox" hidden>
+    <p id="status" role="status"></p>
+    <button type="button" id="retry" class="pill" hidden>Reintentar</button>
   </div>
-  <fieldset>
-    <legend>Acciones sobre las seleccionadas</legend>
-    <div class="bar">
-      <input id="find" placeholder="Buscar en el nombre">
-      <input id="replace" placeholder="Reemplazar por">
-      <button data-act="replace">Reemplazar</button>
+  <section id="loginView">
+    <h2>Edita tus playlists de golpe</h2>
+    <p>Cambia nombres, descripciones y visibilidad de muchas a la vez. Nada se guarda en Spotify hasta que lo revises.</p>
+    <button type="button" id="login" class="go">Entrar con Spotify</button>
+  </section>
+  <main id="app" hidden>
+    <div id="work">
+      <div class="console">
+        <div class="tabs" role="tablist" aria-label="Qué quieres cambiar"><button type="button" role="tab" id="tab-names" aria-controls="bank-names" aria-selected="true" tabindex="0">Nombres</button><button type="button" role="tab" id="tab-desc" aria-controls="bank-desc" aria-selected="false" tabindex="-1">Descripción</button><button type="button" role="tab" id="tab-vis" aria-controls="bank-vis" aria-selected="false" tabindex="-1">Visibilidad</button><button type="button" role="tab" id="tab-copy" aria-controls="bank-copy" aria-selected="false" tabindex="-1">Copias</button></div>
+        <div class="banks"><div class="bank" role="tabpanel" id="bank-names" aria-labelledby="tab-names"><div class="group"><div class="field"><label for="find">Buscar en el nombre</label><input id="find" autocomplete="off" ></div><div class="field"><label for="replace">Reemplazar por</label><input id="replace" autocomplete="off" ></div><button type="button" class="act" data-act="replace"><span>Reemplazar</span><b class="code" aria-hidden="true">00</b></button></div><div class="group"><div class="field"><label for="prefix">Prefijo</label><input id="prefix" autocomplete="off" ></div><div class="field"><label for="suffix">Sufijo</label><input id="suffix" autocomplete="off" ></div><button type="button" class="act" data-act="affix"><span>Añadir al nombre</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-desc" aria-labelledby="tab-desc" hidden><div class="group"><div class="field"><label for="desc">Descripción común</label><textarea id="desc" rows="3" maxlength="300" aria-describedby="descHelp"></textarea></div><p class="help" id="descHelp">{nombre} se sustituye por el de cada playlist.</p><button type="button" class="act" data-act="desc"><span>Poner descripción</span><b class="code" aria-hidden="true">00</b></button></div><div class="group"><p class="help">Escribe «Con A, B y más.» a partir de los artistas más repetidos.</p><button type="button" class="act" data-act="artists"><span>Generar según artistas</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-vis" aria-labelledby="tab-vis" hidden><div class="group"><button type="button" class="act" data-act="public"><span>Hacer públicas</span><b class="code" aria-hidden="true">00</b></button><button type="button" class="act" data-act="private"><span>Hacer privadas</span><b class="code" aria-hidden="true">00</b></button></div></div><div class="bank" role="tabpanel" id="bank-copy" aria-labelledby="tab-copy" hidden><div class="group"><p class="help">Guarda nombres, descripciones y visibilidad actuales de todas tus playlists.</p><button type="button" id="backup" class="act"><span>Descargar copia (JSON)</span></button></div><div class="group"><p class="help" id="undoHelp">Todavía no hay nada que deshacer.</p><button type="button" id="undo" class="act" aria-describedby="undoHelp" disabled><span>Deshacer la última aplicación</span></button></div></div></div>
+      </div>
+      <section class="library" aria-labelledby="listTitle">
+        <h2 id="listTitle">Tus playlists</h2>
+        <div class="field"><label for="filter">Filtrar por nombre o descripción</label><input id="filter" autocomplete="off" type="search"></div>
+        <div class="selbar">
+          <label class="check"><input id="all" type="checkbox"><span>Seleccionar las visibles</span></label>
+          <p id="count" aria-live="polite"></p>
+        </div>
+        <ul id="rows"></ul>
+        <div id="empty" hidden><p id="emptyText"></p><button type="button" id="clearFilter" class="pill">Quitar filtro</button></div>
+      </section>
     </div>
-    <div class="bar">
-      <input id="prefix" placeholder="Prefijo">
-      <input id="suffix" placeholder="Sufijo">
-      <button data-act="affix">Añadir al nombre</button>
+    <div class="dock">
+      <div class="meter" id="meter" hidden><progress id="progress" max="1" value="0" aria-label="Progreso"></progress><button type="button" id="stop" class="pill">Detener</button></div>
+      <p id="pending">Sin cambios pendientes</p>
+      <button type="button" id="discard" class="pill" disabled>Descartar</button>
+      <button type="button" id="apply" class="go" disabled>Revisar y aplicar</button>
     </div>
-    <div class="bar">
-      <input id="desc" class="wide" maxlength="300" placeholder="Descripción. {nombre} se sustituye por el de cada playlist">
-      <button data-act="desc">Poner descripción</button>
-      <button data-act="artists">Generar según artistas</button>
-    </div>
-    <div class="bar">
-      <button data-act="public">Hacer públicas</button>
-      <button data-act="private">Hacer privadas</button>
-    </div>
-  </fieldset>
-  <div class="bar">
-    <button id="apply" class="primary" disabled>Revisar y aplicar</button>
-    <button id="discard" disabled>Descartar cambios</button>
-    <button id="backup">Descargar copia (JSON)</button>
-    <button id="undo" disabled>Deshacer la última aplicación</button>
+  </main>
+</div>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="dhead">
+    <button type="button" class="close" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3"/></svg></button>
+    <h2 id="reviewTitle">Revisa los cambios</h2>
   </div>
-  <table>
-    <thead><tr><th></th><th>Nombre</th><th>Descripción</th><th>Pública</th><th>Canciones</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-</main>
-<dialog id="review">
-  <h2>Cambios que se van a aplicar</h2>
   <ul id="changes"></ul>
-  <form method="dialog" class="bar">
-    <button value="ok" class="primary">Aplicar</button>
-    <button value="no">Cancelar</button>
+  <form method="dialog">
+    <button value="no" class="pill">Cancelar</button>
+    <button value="ok" class="go" id="confirm">Aplicar</button>
   </form>
 </dialog>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2.0.0"></script>
 </body>
 </html>
